@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>House of Cakes – AI Booking Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Lato:wght@400;700;900&family=Parisienne&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, celebratory, but a working booking tool
+   IDEA: the bakery's order counter — a chat with a cake-box receipt beside it
+   PICTURE: the live assistant + order "box" with a drawn cake
+   COLOUR and TYPE: House of Cakes brand — royal purple #3f2267, gold #926f34, cream #fcf6e7, pink #cc4176 accent; Parisienne wordmark, Cinzel titles, Lato body
+   LAYOUT: chocolate header band, chat left, order box right; dashboard tab for the bakery */
+:root{color-scheme:light dark;
+--bg:light-dark(#fcf6e7,#171021);--card:light-dark(#ffffff,#221830);--ink:light-dark(#2a1a40,#f3ecf9);--mute:light-dark(#6e5f80,#bdb0cd);
+--line:light-dark(#eedfbd,#3a2c4c);--rose:light-dark(#3f2267,#8a63c4);--rose2:light-dark(#f7ecd2,#2e2240);--choc:light-dark(#3f2267,#5b3a8c);--gold:#926f34;--goldl:#c9a45c;--pink:#cc4176;--ok:#2e7d4f;--bad:#b3261e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lato,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:700;line-height:1.1;margin:0;color:var(--rose)}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{background:var(--card);color:var(--ink);padding:14px max(4vw,16px) 0;border-bottom:3px solid transparent;border-image:linear-gradient(90deg,var(--gold),var(--goldl),var(--gold)) 1}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;max-width:1240px;margin:auto}
+.brand h1{font-family:Parisienne,cursive;font-weight:400;font-size:clamp(34px,5vw,48px);color:var(--gold);background:linear-gradient(180deg,var(--goldl),var(--gold));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.brand p{margin:0;color:var(--rose);font-size:14px;font-weight:700}
+.tabs{display:flex;gap:4px}
+.tabs button{background:transparent;color:var(--rose);border:0;padding:12px 18px;border-radius:12px 12px 0 0;font-weight:700}
+.tabs button[aria-selected=true]{background:var(--rose);color:#fff}
+.demo-note{max-width:1240px;margin:12px auto 0;padding:0 max(4vw,16px);font-size:13px;color:var(--mute)}
+main{max-width:1240px;margin:auto;padding:16px max(4vw,16px) 48px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 30px -18px #3f226755}
+/* chat */
+.chat{display:flex;flex-direction:column;height:min(78vh,760px);min-height:520px}
+.chat-head{display:flex;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.av{width:42px;height:42px;border-radius:50%;background:var(--rose2);display:grid;place-items:center;flex:none}
+.chat-head b{display:block}.chat-head small{color:var(--ok);font-weight:700}
+.log{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+.msg{max-width:min(560px,92%);padding:10px 14px;border-radius:16px;animation:in .25s ease-out}
+.msg.bot{background:var(--rose2);border-top-left-radius:4px;align-self:flex-start}
+.msg.me{background:var(--choc);color:#fff;border-top-right-radius:4px;align-self:flex-end}
+.msg p{margin:0 0 6px}.msg p:last-child{margin:0}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){.msg{animation:none}.log{scroll-behavior:auto}}
+.w{margin-top:8px}.w.done{opacity:.55;pointer-events:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{background:var(--card);color:var(--ink);border:1.5px solid var(--gold);border-radius:999px;padding:8px 14px;min-height:40px;font-weight:600;font-size:14px}
+.chip:hover{background:var(--rose);color:#fff}
+.chip small{font-weight:400;opacity:.8}
+.cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px}
+.cc{flex:none;width:168px;scroll-snap-align:start;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px;text-align:left;color:var(--ink)}
+.cc:hover{border-color:var(--gold)}
+.cc svg{display:block;margin:0 auto 6px}
+.cc b{display:block;font-size:14px;line-height:1.25}.cc span{font-size:13px;color:var(--mute)}
+.cc em{font-style:normal;font-weight:900;color:var(--gold);display:block;margin-top:4px;white-space:nowrap}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:8px}
+.cal .wd{font-size:12px;text-align:center;color:var(--mute);font-weight:700}
+.day{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:6px 2px;text-align:center;min-height:54px;line-height:1.15}
+.day b{display:block;font-size:16px}.day small{font-size:11px;color:var(--ok);font-weight:700}
+.day:hover:not(:disabled){border-color:var(--gold)}
+.day:disabled{opacity:.6;cursor:not-allowed;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--line) 6px 7px)}
+.day:disabled small{color:var(--bad)}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.slot{border:1.5px solid var(--gold);background:var(--card);color:var(--ink);border-radius:12px;padding:10px;text-align:left;min-height:52px}
+.slot small{display:block;color:var(--ok);font-weight:700}
+.slot:disabled{border-color:var(--line);opacity:.6;cursor:not-allowed}.slot:disabled small{color:var(--bad)}
+.form{display:grid;gap:8px;margin-top:8px}
+.form input,.form select,.form textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.btn{background:var(--rose);letter-spacing:.01em;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:800;min-height:46px}
+.btn:hover{filter:brightness(1.08)}#goPay,#payBtn{background:linear-gradient(180deg,var(--goldl),var(--gold));color:#fff;text-shadow:0 1px 0 #0003}
+.btn.ghost{background:transparent;color:var(--rose);border:1.5px solid var(--rose)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.compose{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.compose input{flex:1;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+/* order box */
+.box{padding:18px;position:sticky;top:12px}
+.box h2{font-size:24px}
+.box .pic{display:grid;place-items:center;background:var(--rose2);border-radius:14px;margin:12px 0;padding:12px}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px}
+dt{color:var(--mute)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.lines{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px;font-size:14px}
+.lines div{display:flex;justify-content:space-between;gap:8px}.lines span:last-child{white-space:nowrap}
+.total{font-size:20px;font-weight:800;border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.hold{margin-top:12px;padding:8px 10px;border-radius:10px;background:light-dark(#f7e9ca,#3b3015);color:var(--ink);font-size:13px;font-weight:700}
+.how{margin-top:16px;padding:16px 18px;font-size:14px}
+.how h3{font-size:18px;margin-bottom:6px}.how ul{margin:0;padding-left:18px}.how li{margin:4px 0}
+.empty{color:var(--mute);font-size:14px}
+.rcpt{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px;font-size:14px}
+.rcpt .ref{font-size:22px;font-family:Cinzel,serif;font-weight:700;color:var(--gold)}
+.wa{white-space:pre-wrap;background:light-dark(#e7f8ec,#16301f);border-radius:10px;padding:10px;font-size:13px;margin-top:8px}
+/* modal */
+.modal{position:fixed;inset:0;background:#1a0d0ccc;display:none;place-items:center;padding:16px;z-index:9}
+.modal.on{display:grid}
+.pay{background:var(--card);color:var(--ink);border-radius:18px;width:min(440px,100%);padding:22px;max-height:94vh;overflow:auto}
+.pay h3{font-size:24px}.amt{font-size:30px;font-weight:800;margin:6px 0 12px}
+.test{background:light-dark(#eef4ff,#1b2538);border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.err{color:var(--bad);font-weight:700;font-size:14px;min-height:20px}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #fff8;border-top-color:#fff;border-radius:50%;animation:sp 0.8s linear infinite;vertical-align:-4px;margin-right:8px}
+@keyframes sp{to{transform:rotate(1turn)}}
+/* dashboard */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{padding:14px 16px}.kpi span{font-size:13px;color:var(--mute)}.kpi b{display:block;font-size:clamp(22px,3vw,30px);font-family:Cinzel,serif;font-weight:700;color:var(--rose)}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media(max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+.sec{padding:16px 18px;margin-bottom:16px}.sec h3{font-size:20px;margin-bottom:10px}
+.cap{display:grid;grid-template-columns:110px minmax(0,1fr) 56px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bar{height:14px;background:var(--rose2);border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--goldl))}
+.bar i.full{background:var(--pink)}
+.cap span:last-child{text-align:right;white-space:nowrap;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:700}td.n{text-align:right;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:800;background:#d9f2e3;color:#1d6b40}
+.tag.c{background:#f6d5d1;color:#8d2a20}
+.mini{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 8px;font-size:13px}
+.set label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.set input[type=number]{width:84px;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.blk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}.stack td:empty{display:none}.cap{grid-template-columns:86px minmax(0,1fr) 48px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">
+      <h1>The House of Cakes</h1>
+      <p>AI booking assistant · custom cakes across the UAE since 2006</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabC" aria-selected="true">Customer view</button>
+      <button role="tab" id="tabD" aria-selected="false">Bakery dashboard</button>
+    </div>
+  </div>
+</header>
+<p class="demo-note">Demo prepared for The House of Cakes Dubai. Payments are in test mode, delivery fees and existing bookings are sample data, and bookings are saved in this browser.</p>
+
+<main>
+<section id="viewC">
+  <div class="grid">
+    <div class="panel chat">
+      <div class="chat-head">
+        <div class="av" id="avatar"></div>
+        <div><b>Hala · House of Cakes assistant</b><small>Online · replies instantly, 24/7</small></div>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <form class="compose" id="compose">
+        <input id="txt" autocomplete="off" placeholder="Type a message, e.g. unicorn cake for 30 on Friday" aria-label="Message">
+        <button class="btn" type="submit">Send</button>
+      </form>
+    </div>
+    <aside>
+      <div class="panel box" id="box"></div>
+      <div class="panel how">
+        <h3>What this demo shows</h3>
+        <ul>
+          <li><b>Their real options:</b> designs, extra portions, 13 sponges with surcharges, 17 fillings, cake message, pickup or UAE delivery.</li>
+          <li><b>Daily limit:</b> the bakery sets how many cakes it accepts per day. Full days can't be picked, like their "fully booked" notices.</li>
+          <li><b>No double booking:</b> each time slot has its own capacity. The slot is held for 10 minutes while the customer pays, then checked again before the charge.</li>
+          <li><b>Payment:</b> card checkout. Test card <b>4242 4242 4242 4242</b> is approved and <b>4000 0000 0000 0002</b> is declined.</li>
+          <li><b>Saved bookings:</b> every paid order goes to the bakery dashboard and can be exported to CSV.</li>
+          <li><b>Try it:</b> open this file in two tabs and book the last slot of a day in both.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section id="viewD" hidden>
+  <div class="kpis" id="kpis"></div>
+  <div class="dgrid">
+    <div>
+      <div class="panel sec">
+        <h3>Capacity, next 14 days</h3>
+        <div id="caps"></div>
+      </div>
+      <div class="panel sec">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h3 style="margin:0">Bookings</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="flt" class="mini" aria-label="Filter bookings"><option value="up">Upcoming</option><option value="all">All</option><option value="new">Made in this demo</option></select>
+            <button class="mini" id="csv">Export CSV</button>
+          </div>
+        </div>
+        <div class="scroll"><table class="stack" id="tbl"></table></div>
+      </div>
+    </div>
+    <div>
+      <div class="panel sec set">
+        <h3>Booking rules</h3>
+        <label>Max cakes per day <input type="number" id="sLimit" min="1" max="99"></label>
+        <label>Max cakes per time slot <input type="number" id="sSlot" min="1" max="99"></label>
+        <label>Minimum notice (hours) <input type="number" id="sLead" min="0" max="240"></label>
+        <p class="empty" style="margin:4px 0 10px">Changes apply to the assistant right away.</p>
+        <b style="font-size:14px">Mark a day fully booked</b>
+        <div style="display:flex;gap:8px;margin-top:6px"><input type="date" id="bDate" class="mini" style="flex:1;padding:8px"><button class="mini" id="bAdd">Block day</button></div>
+        <div class="blk" id="blk"></div>
+      </div>
+      <div class="panel sec">
+        <h3>Demo controls</h3>
+        <p class="empty" style="margin-top:0">Reset to restore the sample bookings, including one fully booked day.</p>
+        <button class="btn ghost" id="reset">Reset demo data</button>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="payT">
+  <form class="pay" id="payF" novalidate>
+    <h3 id="payT">Secure checkout</h3>
+    <div class="amt" id="payAmt"></div>
+    <div class="test"><b>Test mode.</b> Approved: 4242 4242 4242 4242 · Declined: 4000 0000 0000 0002 · any future expiry and 3-digit CVC.</div>
+    <div class="form">
+      <input id="cName" placeholder="Name on card" autocomplete="cc-name">
+      <input id="cNum" placeholder="Card number" inputmode="numeric" autocomplete="cc-number" maxlength="23">
+      <div class="row2"><input id="cExp" placeholder="MM / YY" inputmode="numeric" maxlength="7"><input id="cCvc" placeholder="CVC" inputmode="numeric" maxlength="4"></div>
+      <div class="err" id="payErr"></div>
+      <button class="btn" id="payBtn" type="submit">Pay</button>
+      <button class="btn ghost" id="payX" type="button">Cancel</button>
+    </div>
+  </form>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AED=n=>'AED '+Math.round(n).toLocaleString('en-US');
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const dlabel=s=>new Date(s+'T00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+
+/* ---------- catalogue (from houseofcakes-dubai.com) ---------- */
+const DESIGNS=[
+ {id:'unicorn',name:'Unicorn Cake 51',portions:25,price:990,c:['#f3e1ff','#ff8fc7'],re:/unicorn/},
+ {id:'majesty',name:'Pink Majesty Cake',portions:15,price:595,c:['#ffc2d6','#d4a017'],re:/majesty|princess|queen/},
+ {id:'flowers',name:'Cake with cream flowers 2',portions:12,price:495,c:['#fbe3ea','#e8457c'],re:/cream flower|flower|floral/},
+ {id:'butter',name:'Buttercream flowers cake 4',portions:12,price:880,c:['#fdf0d5','#d96c8a'],re:/buttercream/},
+ {id:'bear',name:'Cute Bear and Balloons Cake',portions:20,price:1100,c:['#eadbc8','#7fb3d5'],re:/bear|balloon|teddy/},
+ {id:'him',name:'Custom design cake for him',portions:15,price:1300,c:['#2b3a55','#c9a227'],re:/for him|husband|\bdad\b|father|boyfriend|brother|football|\bcar\b|sport/},
+ {id:'marble',name:'Blue and Gold Marble Cake with flowers',portions:25,price:1200,c:['#cfe0f5','#c9a227'],re:/marble|blue and gold/},
+ {id:'zebra',name:'Zebra Cake',portions:15,price:800,c:['#f4f4f4','#222'],re:/zebra|safari|jungle/},
+ {id:'logo',name:'Cake with company logo',portions:20,price:520,c:['#ffffff','#1f6feb'],re:/logo|corporate|company|office|brand/},
+ {id:'wedding',name:'Wedding Cake 2',portions:50,price:3245,c:['#fffaf3','#e3c8a8'],re:/wedding|bride|engagement/},
+];
+const DES=Object.fromEntries(DESIGNS.map(d=>[d.id,d]));
+const DMATCH=['butter','marble','unicorn','majesty','logo','bear','zebra','wedding','flowers','him'];
+const PER_PORTION=35; // site: +2 portions = +70 AED
+const SPONGES=[['Vanilla',0],['Chocolate',0],['Mixed vanilla & chocolate',0],['Red velvet',15],['Carrot cake',30],['Rainbow sponges',50],['Pink sponges',25],['Blue sponges',25],['Eggless vanilla',15],['Eggless chocolate',15],['Sugar-free vanilla',20],['Sugar-free chocolate',20],['Sugar-free mixed',20]];
+const SMATCH=[[/sugar[- ]?free choc/,11],[/sugar[- ]?free mix/,12],[/sugar[- ]?free/,10],[/eggless choc|egg[- ]free choc/,9],[/eggless|egg[- ]free/,8],[/red velvet/,3],[/carrot/,4],[/rainbow/,5],[/pink sponge/,6],[/blue sponge/,7],[/mixed sponge|half and half/,2],[/choc\w* sponge/,1],[/vanilla sponge/,0]];
+const FILLINGS=[['Fresh whipped cream',/whipped|fresh cream|plain cream/],['Pineapple cream',/pineapple/],['Strawberry',/strawberr/],['Raspberry',/raspberr/],['Blueberry',/blueberr/],['Chocolate ganache',/ganache/],['Caramelised hazelnut praline',/hazelnut|praline/],['Mango',/mango/],['Nutella',/nutella/],['Oreo and cream',/oreo/],['Toffee caramel',/toffee/],['Cheese cream',/cheese/],['Lotus cream',/lotus|biscoff/],['Mocca cream',/mocc?h?a|coffee/],['Salted caramel',/salted caramel/],['Red cherry cream',/cherry/],['Pistachio cream',/pistachio/]];
+const OCC=[["Kids' birthday",/kid|\bson\b|daughter|child|toddler|first birthday|1st birthday/],['Birthday',/birthday|bday/],['Wedding',/wedding|engagement|bride/],['Anniversary',/anniversary/],['Corporate event',/corporate|company|office|launch/],['Graduation',/graduat/],['Baby shower / gender reveal',/baby shower|gender reveal|newborn/],['UAE National Day / holiday',/national day|eid|ramadan|christmas|new year|diwali/],['Other celebration',/^$/]];
+const EMI={'Dubai':35,'Sharjah':60,'Ajman':60,'Abu Dhabi':120,'Umm Al Quwain':100,'Ras Al Khaimah':150,'Fujairah':150}; // sample fees
+const EMIRE=[['Abu Dhabi',/abu ?dhabi/],['Sharjah',/sharjah/],['Ajman',/ajman/],['Umm Al Quwain',/umm al|uaq/],['Ras Al Khaimah',/ras al|rak\b/],['Fujairah',/fujairah/],['Dubai',/dubai|marina|jlt|downtown|jumeirah|deira|business bay|palm|al barsha|mirdif|arabian ranches|international city/]];
+const SLOTS=[{id:'s1',label:'9 – 11 am',h:9},{id:'s2',label:'11 am – 1 pm',h:11},{id:'s3',label:'1 – 3 pm',h:13},{id:'s4',label:'3 – 6 pm',h:15}];
+const SL=Object.fromEntries(SLOTS.map(s=>[s.id,s]));
+const PICKUP='Showroom: G04 Shop 9, International City, Morocco Cluster, Dubai';
+
+/* ---------- storage ---------- */
+const KEY='hoc-booking-demo-v1';
+let db;
+function seed(){
+  const s={v:1,settings:{dailyLimit:8,slotCap:3,leadHours:24,blocked:[ymd(addDays(today0(),12))]},bookings:[],holds:[]};
+  const names=['Aisha K.','Rahul M.','Sophie T.','Omar H.','Lina S.','Daniel P.','Fatima A.','Priya R.','Mark D.','Noor J.','Elena V.','Yousef B.'];
+  const plan=[[1,3],[2,5],[3,8],[5,2],[6,8],[9,4],[-2,4]];let i=0;
+  for(const [off,n] of plan){const date=ymd(addDays(today0(),off));
+    for(let k=0;k<n;k++){const d=DESIGNS[(i*3)%DESIGNS.length];const em=Object.keys(EMI)[i%3];const del=i%3!==2;
+      s.bookings.push({ref:'HOC-'+(41000+i*37),created:Date.now()-86400e3*(4+i%5),status:'paid',sample:true,name:names[i%names.length],phone:'+971 50 '+(1000000+i*7919).toString().slice(0,7),email:'',
+        occasion:OCC[i%8][0],design:d.id,extra:(i%4)*2,sponge:SPONGES[i%6][0],filling:FILLINGS[(i*5)%17][0],message:'Happy celebration',notes:'',method:del?'delivery':'pickup',emirate:del?em:'',address:del?'Sample address':'',date,slot:SLOTS[k%4].id,total:0});
+      s.bookings[s.bookings.length-1].total=price(s.bookings[s.bookings.length-1]).total;i++}}
+  return s}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return s}catch(e){}return null}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+
+/* ---------- capacity & double-booking ---------- */
+function purge(){const n=Date.now();db.holds=db.holds.filter(h=>h.exp>n)}
+function used(date,slot,ex){purge();
+  let n=db.bookings.filter(b=>b.status!=='cancelled'&&b.date===date&&(!slot||b.slot===slot)).length;
+  return n+db.holds.filter(h=>h.id!==ex&&h.date===date&&(!slot||h.slot===slot)).length}
+function dayLeft(date,ex){return db.settings.blocked.includes(date)?0:Math.max(0,db.settings.dailyLimit-used(date,null,ex))}
+function tooSoon(date,slot){const t=new Date(date+'T00:00');t.setHours(SL[slot].h);return t-Date.now()<db.settings.leadHours*3600e3}
+function slotLeft(date,slot,ex){if(tooSoon(date,slot))return -1;return Math.min(dayLeft(date,ex),Math.max(0,db.settings.slotCap-used(date,slot,ex)))}
+function dayState(date,ex){
+  if(date<ymd(today0()))return{ok:false,why:'in the past'};
+  if(db.settings.blocked.includes(date)||dayLeft(date,ex)===0)return{ok:false,why:'fully booked',short:'Full'};
+  if(SLOTS.every(s=>tooSoon(date,s.id)))return{ok:false,why:`inside our ${db.settings.leadHours}-hour preparation window`,short:'Too soon'};
+  if(!SLOTS.some(s=>slotLeft(date,s.id,ex)>0))return{ok:false,why:'fully booked',short:'Full'};
+  return{ok:true,left:dayLeft(date,ex)}}
+function nextFree(from,n=3){const out=[];let d=new Date(from+'T00:00');for(let i=0;i<45&&out.length<n;i++){d=addDays(d,1);const s=ymd(d);if(dayState(s,holdId).ok)out.push(s)}return out}
+
+/* ---------- pricing ---------- */
+function price(o){const d=DES[o.design];if(!d)return null;const ex=o.extra||0;const cake=d.price+ex*PER_PORTION;
+  const sp=SPONGES.find(s=>s[0]===o.sponge);const spAdd=sp?Math.round(cake*sp[1]/100):0;
+  const fee=o.method==='delivery'&&o.emirate?EMI[o.emirate]:0;
+  return{base:d.price,ex:ex*PER_PORTION,spPct:sp?sp[1]:0,spAdd,fee,total:cake+spAdd+fee}}
+
+/* ---------- drawing ---------- */
+function cake(c,w=110){const [a,b]=c;return `<svg viewBox="0 0 120 110" width="${w}" height="${Math.round(w*110/120)}" aria-hidden="true">
+<ellipse cx="60" cy="101" rx="54" ry="7" fill="#3f2267" opacity=".14"/><rect x="8" y="93" width="104" height="7" rx="3.5" fill="#efe6e2"/>
+<rect x="18" y="56" width="84" height="38" rx="6" fill="${a}" stroke="#0001"/><rect x="21" y="60" width="8" height="30" rx="4" fill="#fff" opacity=".35"/>
+<path d="M18 62q7 11 14 0t14 0t14 0t14 0t14 0t14 0v-6h-84z" fill="${b}"/>
+<rect x="32" y="28" width="56" height="30" rx="5" fill="${a}" stroke="#0001"/><rect x="35" y="32" width="6" height="22" rx="3" fill="#fff" opacity=".35"/>
+<path d="M32 34q7 10 14 0t14 0t14 0t14 0v-6h-56z" fill="${b}"/>
+<rect x="58.5" y="8" width="3" height="14" rx="1.5" fill="${b}"/><circle cx="60" cy="24" r="6" fill="${b}"/><circle cx="58" cy="22" r="1.8" fill="#fff" opacity=".6"/></svg>`}
+$('#avatar').innerHTML=cake(['#fff','#926f34'],30);
+
+/* ---------- chat ---------- */
+const log=$('#log');
+let order={},current=null,mode=null,holdId=null,holdExp=0,refName='';
+function scroll(){requestAnimationFrame(()=>log.scrollTop=log.scrollHeight)}
+function bot(html,widget){const m=document.createElement('div');m.className='msg bot';m.innerHTML=html;if(widget){widget.classList.add('w');m.appendChild(widget)}log.appendChild(m);scroll();return m}
+function me(t){freeze();const m=document.createElement('div');m.className='msg me';m.textContent=t;log.appendChild(m);scroll()}
+function freeze(){log.querySelectorAll('.w:not(.done)').forEach(w=>w.classList.add('done'))}
+function el(html){const d=document.createElement('div');d.innerHTML=html;return d}
+function chips(opts,fn){const d=el('');d.className='chips';opts.forEach(([label,val,sub])=>{const b=document.createElement('button');b.className='chip';b.type='button';b.innerHTML=esc(label)+(sub?` <small>${esc(sub)}</small>`:'');b.onclick=()=>fn(val,label);d.appendChild(b)});return d}
+
+const FLOW=['occasion','design','extra','sponge','filling','message','notes','method','address','date','slot','contact','review'];
+function need(f){if(f==='address')return order.method==='delivery'&&(!order.emirate||!order.address);
+  if(f==='contact')return !(order.name&&order.phone&&order.email);if(f==='review')return true;return order[f]===undefined}
+function next(){mode='order';current=FLOW.find(need);ASK[current]();renderBox()}
+
+const ASK={
+ occasion(){bot('<p>Lovely! What are we celebrating?</p>',chips(OCC.map(o=>[o[0],o[0]]),(v,l)=>{me(l);order.occasion=v;next()}))},
+ design(){const w=el('');w.className='cards';
+   DESIGNS.forEach(d=>{const b=document.createElement('button');b.type='button';b.className='cc';b.innerHTML=`${cake(d.c,96)}<b>${esc(d.name)}</b><span>${d.portions} portions</span><em>${AED(d.price)}</em>`;
+     b.onclick=()=>{me(d.name);order.design=d.id;applyPeople();next()};w.appendChild(b)});
+   bot('<p>Pick a design from our collection, or tell me a theme (unicorn, floral, corporate logo, wedding…).</p><p style="font-size:13px">Have your own idea? Choose the closest design and attach a reference photo in a moment.</p>',w)},
+ extra(){const d=DES[order.design];const ns=[0,2,4,6,8,10,14,20];
+   bot(`<p>The ${esc(d.name)} serves <b>${d.portions}</b>. How many guests are you expecting?</p>`,chips(ns.map(n=>[`${d.portions+n} portions`,n,n?'+'+AED(n*PER_PORTION):'standard']),(v,l)=>{me(l);order.extra=v;next()}))},
+ sponge(){bot('<p>Which sponge would you like?</p>',chips(SPONGES.map(s=>[s[0],s[0],s[1]?'+'+s[1]+'%':'']),(v,l)=>{me(l);order.sponge=v;next()}))},
+ filling(){bot('<p>And the filling?</p>',chips(FILLINGS.map(f=>[f[0],f[0]]),(v,l)=>{me(l);order.filling=v;next()}))},
+ message(){bot('<p>What should we write on the cake? Type it below exactly as you want it.</p>',chips([['No message','']],(v,l)=>{me(l);order.message='';next()}))},
+ notes(){const w=el(`<div class="chips"><button class="chip" type="button" id="nNone">Nothing else</button><label class="chip" style="display:inline-flex;align-items:center">Attach reference photo<input type="file" accept="image/*" hidden id="nFile"></label></div><div id="nPrev"></div>`);
+   bot('<p>Anything else our cake artists should know? Colours, a theme, allergies, a reference photo. Type it or tap below.</p>',w);
+   w.querySelector('#nNone').onclick=()=>{me('Nothing else');order.notes=order.notes||'';next()};
+   w.querySelector('#nFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{refName=f.name;me('Reference photo: '+f.name);
+     const m=bot(`<p>Got the photo. Our designers will match it closely.</p><img alt="Reference photo" style="max-width:160px;border-radius:10px;display:block;margin-top:6px">`);m.querySelector('img').src=r.result;
+     order.notes=(order.notes?order.notes+' · ':'')+'Reference photo: '+f.name;next()};r.readAsDataURL(f)}},
+ method(){bot('<p>Delivery or pickup? We deliver everywhere in the UAE.</p>',chips([['Delivery','delivery','anywhere in the UAE'],['Pickup','pickup','International City showroom']],(v,l)=>{me(l);order.method=v;if(v==='pickup'){order.emirate='';order.address=''}next()}))},
+ address(){if(!order.emirate){bot('<p>Which emirate are we delivering to?</p>',chips(Object.keys(EMI).map(k=>[k,k,'+'+AED(EMI[k])]),(v,l)=>{me(l);order.emirate=v;next()}));return}
+   bot(`<p>And the delivery address in ${esc(order.emirate)}? Building, street and area is perfect.</p>`)},
+ date(){const w=el('');w.className='cal';const t=today0();const wd=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+   wd.forEach(x=>w.insertAdjacentHTML('beforeend',`<div class="wd">${x}</div>`));
+   const off=(t.getDay()+6)%7;for(let i=0;i<off;i++)w.appendChild(document.createElement('span'));
+   for(let i=0;i<28;i++){const d=addDays(t,i),s=ymd(d),st=dayState(s,holdId);const b=document.createElement('button');b.type='button';b.className='day';b.disabled=!st.ok;
+     b.innerHTML=`<b>${d.getDate()}</b><small>${st.ok?st.left+' left':esc(st.short||'')}</small>`;b.title=dlabel(s);
+     b.onclick=()=>{me(dlabel(s));if(trySetDate(s))next();else ASK.date()};w.appendChild(b)}
+   bot(`<p>When do you need it? Days we can't take are crossed out. We accept up to <b>${db.settings.dailyLimit}</b> cakes a day.</p>`,w)},
+ slot(){const w=el('');w.className='slots';
+   SLOTS.forEach(s=>{const n=slotLeft(order.date,s.id,holdId);const b=document.createElement('button');b.type='button';b.className='slot';b.disabled=n<=0;
+     b.innerHTML=`${esc(s.label)}<small>${n<0?'Too soon':n===0?'Fully booked':n+' left'}</small>`;
+     b.onclick=()=>{me(s.label);pickSlot(s.id)};w.appendChild(b)});
+   bot(`<p>Which time on <b>${esc(dlabel(order.date))}</b> for ${order.method==='pickup'?'pickup':'delivery'}?</p>`,w)},
+ contact(){const w=el(`<form class="form"><input name="n" placeholder="Full name" autocomplete="name"><input name="p" placeholder="Mobile (WhatsApp)" inputmode="tel" autocomplete="tel"><input name="e" placeholder="Email" type="email" autocomplete="email"><div class="err"></div><button class="btn">Continue</button></form>`);
+   const f=w.querySelector('form');f.n.value=order.name||'';f.p.value=order.phone||'';f.e.value=order.email||'';
+   f.onsubmit=e=>{e.preventDefault();const n=f.n.value.trim(),p=f.p.value.trim(),m=f.e.value.trim();
+     if(n.length<2||!/^\+?[\d\s-]{8,}$/.test(p)||!/^\S+@\S+\.\S+$/.test(m)){w.querySelector('.err').textContent='Please add your name, a valid mobile number and email.';return}
+     me(`${n} · ${p} · ${m}`);order.name=n;order.phone=p;order.email=m;next()};
+   bot('<p>Almost done. Who should we send the confirmation to?</p>',w)},
+ review(){const p=price(order),d=DES[order.design];
+   const w=el(`<div class="rcpt">${summaryList()}<div class="lines">${priceLines(p)}</div>
+     <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13px"><input type="checkbox" id="agree" style="margin-top:4px"> I agree to the policies: no refund for paid cakes cancelled less than 3 days before collection or delivery, and a 50% charge for date changes made less than 72 hours before.</label>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="goPay" type="button">Pay ${AED(p.total)} securely</button></div></div>`);
+   const ed=chips([['Change design','design'],['Change flavours','flav'],['Change date or time','date'],['Change delivery','deliv'],['Change details','contact']],(v,l)=>{me(l);edit(v)});
+   w.appendChild(ed);
+   w.querySelector('#goPay').onclick=()=>{if(!w.querySelector('#agree').checked){bot('<p>Please tick the policy box first. It covers cancellations and date changes.</p>');return}openPay()};
+   bot(`<p>Here's your order for the <b>${esc(d.name)}</b>. Everything look right?</p>`,w)}
+};
+function edit(v){
+  if(v==='design'){delete order.design;delete order.extra}
+  if(v==='flav'){delete order.sponge;delete order.filling}
+  if(v==='date'){releaseHold();delete order.date;delete order.slot}
+  if(v==='deliv'){delete order.method;delete order.emirate;delete order.address;order.emirate=undefined}
+  if(v==='contact'){order.email=''}
+  next()}
+function summaryList(o=order){const d=DES[o.design];const rows=[
+  ['Occasion',o.occasion],['Design',d&&d.name],['Portions',d&&o.extra!==undefined?d.portions+(o.extra||0):null],['Sponge',o.sponge],['Filling',o.filling],
+  ['Message',o.message===undefined?null:(o.message||'None')],['Notes',o.notes||null],
+  ['Method',o.method==='pickup'?'Pickup':o.method==='delivery'?'Delivery'+(o.emirate?' · '+o.emirate:''):null],['Address',o.method==='pickup'?PICKUP:o.address],
+  ['Date',o.date&&dlabel(o.date)],['Time',o.slot&&SL[o.slot].label],['Name',o.name],['Mobile',o.phone]];
+  return '<dl>'+rows.filter(r=>r[1]!=null&&r[1]!=='').map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')+'</dl>'}
+function priceLines(p){if(!p)return'';return `<div><span>Cake</span><span>${AED(p.base)}</span></div>`+(p.ex?`<div><span>Extra portions</span><span>${AED(p.ex)}</span></div>`:'')+(p.spAdd?`<div><span>Sponge +${p.spPct}%</span><span>${AED(p.spAdd)}</span></div>`:'')+(p.fee?`<div><span>Delivery</span><span>${AED(p.fee)}</span></div>`:'')+`<div class="total"><span>Total</span><span>${AED(p.total)}</span></div>`}
+
+function trySetDate(s){const st=dayState(s,holdId);
+  if(!st.ok){const alt=nextFree(s);bot(`<p>Sorry, <b>${esc(dlabel(s))}</b> is ${esc(st.why)}.${alt.length?' The next open days are '+alt.map(a=>'<b>'+esc(dlabel(a))+'</b>').join(', ')+'.':''}</p>`);return false}
+  if(order.date!==s){releaseHold();delete order.slot}order.date=s;return true}
+function pickSlot(id){if(slotLeft(order.date,id,holdId)<=0){bot('<p>That slot was just taken by another customer. Here is the updated availability.</p>');ASK.slot();return}
+  releaseHold();holdId='h'+Math.random().toString(36).slice(2,9);holdExp=Date.now()+10*60e3;db.holds.push({id:holdId,date:order.date,slot:id,exp:holdExp});save();
+  order.slot=id;bot(`<p>I'm holding <b>${esc(SL[id].label)}</b> on ${esc(dlabel(order.date))} for you for 10 minutes while you finish.</p>`);next()}
+function releaseHold(){if(holdId){db.holds=db.holds.filter(h=>h.id!==holdId);save()}holdId=null}
+function applyPeople(){const d=DES[order.design];if(!d||!order.people||order.extra!==undefined)return;
+  const need=order.people-d.portions;order.extra=need<=0?0:Math.min(20,Math.ceil(need/2)*2);
+  if(need>20)bot(`<p>For ${order.people} guests I've added the maximum 20 extra portions (${d.portions+20} total). Our team can suggest a bigger tiered design too.</p>`)}
+
+/* ---------- understanding typed text ---------- */
+function parseDate(s){const t=today0();
+  if(/day after tomorrow/.test(s))return addDays(t,2);if(/\btomorrow\b/.test(s))return addDays(t,1);if(/\btoday\b|tonight/.test(s))return t;
+  const wd=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  for(let i=0;i<7;i++)if(new RegExp('\\b('+wd[i]+'|'+wd[i].slice(0,3)+')\\b').test(s)){let n=(i-t.getDay()+7)%7||7;if(/next week/.test(s)&&n<7)n+=7;return addDays(t,n)}
+  const M=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];let m,d,mo;
+  if(m=s.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/)){d=+m[1];mo=M.indexOf(m[2])}
+  else if(m=s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b/)){d=+m[2];mo=M.indexOf(m[1])}
+  else if(m=s.match(/\b(\d{1,2})[\/.](\d{1,2})\b/)){d=+m[1];mo=+m[2]-1}
+  else if(m=s.match(/\bthe (\d{1,2})(?:st|nd|rd|th)\b/)){d=+m[1];mo=t.getMonth();if(d<t.getDate())mo++}
+  if(d==null||mo<0||mo>11||d<1||d>31)return null;
+  let r=new Date(t.getFullYear(),mo,d);if(r<t)r=new Date(t.getFullYear()+1,mo,d);return r}
+function extract(t){const s=t.toLowerCase(),got=[];
+  if(order.occasion===undefined){const o=OCC.find(o=>o[1].test(s));if(o){order.occasion=o[0];got.push(o[0].toLowerCase())}}
+  if(order.design===undefined){const id=DMATCH.find(id=>DES[id].re.test(s));if(id){order.design=id;got.push('the '+DES[id].name)}}
+  const p=s.match(/(\d{1,3})\s*(people|persons|guests|portions|pax|servings|ppl|kids|adults)/)||s.match(/for (\d{1,3})\b(?!\s*(am|pm|st|nd|rd|th|\/))/);
+  if(p&&order.extra===undefined){order.people=+p[1];got.push(p[1]+' guests')}
+  applyPeople();
+  if(order.sponge===undefined){let hit=SMATCH.find(([re])=>re.test(s));
+    if(!hit&&current==='sponge'){if(/mix/.test(s))hit=[0,2];else if(/choc/.test(s))hit=[0,1];else if(/vanilla/.test(s))hit=[0,0]}
+    if(hit){order.sponge=SPONGES[hit[1]][0];got.push(order.sponge.toLowerCase()+' sponge')}}
+  if(order.filling===undefined){let f=FILLINGS.find(f=>f[1].test(s));if(!f&&current==='filling'&&/choc/.test(s))f=FILLINGS[5];
+    if(f){order.filling=f[0];got.push(f[0].toLowerCase()+' filling')}}
+  if(order.method===undefined){if(/deliver/.test(s)){order.method='delivery';got.push('delivery')}else if(/pick ?up|collect/.test(s)){order.method='pickup';order.emirate='';order.address='';got.push('pickup')}}
+  if(order.method!=='pickup'&&!order.emirate){const e=EMIRE.find(e=>e[1].test(s));if(e&&(order.method==='delivery'||/deliver| to /.test(s))){order.method='delivery';order.emirate=e[0];const i=got.indexOf('delivery');if(i>-1)got.splice(i,1);got.push('delivery to '+e[0])}}
+  const dt=parseDate(s);if(dt&&order.date!==ymd(dt)){if(trySetDate(ymd(dt)))got.push(dlabel(ymd(dt)))}
+  const em=t.match(/\S+@\S+\.\S+/);if(em){order.email=em[0];got.push('your email')}
+  const ph=t.match(/(\+?971|0)\s?5\d[\d\s-]{6,}/);if(ph){order.phone=ph[0].trim();got.push('your number')}
+  const nm=t.match(/(?:my name is|i am|i'm|this is)\s+([A-Za-z][A-Za-z'-]+(?:\s+[A-Za-z][A-Za-z'-]+)?)/i);if(nm&&!/\d/.test(nm[1])){order.name=nm[1];got.push('your name')}
+  return got}
+function onText(t){me(t);const s=t.toLowerCase();
+  if(mode==='track'){track(t);return}
+  if(/\b(track|status|my booking|my order)\b|hoc-\d/.test(s)&&!order.design){startTrack(t);return}
+  if(/availab|free slot|which days|open days|fully booked/.test(s)&&mode!=='order'){showAvail();return}
+  const before=current;const got=extract(t);
+  if(current===before&&!got.length){
+    if(current==='message'){order.message=t.trim();return next()}
+    if(current==='notes'){order.notes=(order.notes?order.notes+' · ':'')+t.trim();return next()}
+    if(current==='address'&&order.emirate&&t.trim().length>3){order.address=t.trim();return next()}
+    if(current==='contact'&&t.trim().length>1&&!order.name){order.name=t.trim();bot('<p>Thanks! Please add your mobile and email in the form below.</p>');return ASK.contact()}}
+  if(got.length){bot(`<p>Got it: ${got.map(esc).join(', ')}.</p>`);return next()}
+  if(mode!=='order'){bot('<p>I can take a new cake order, check availability or find an existing booking. Tell me what you need, for example "floral cake for 20 people on Saturday, delivery to Sharjah".</p>');return greetChips()}
+  bot("<p>Sorry, I didn't quite catch that. You can tap an option or describe it in your own words.</p>");ASK[current]()}
+
+/* ---------- other intents ---------- */
+function showAvail(){mode='avail';const w=el('');w.className='cal';const t=today0();
+  ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(x=>w.insertAdjacentHTML('beforeend',`<div class="wd">${x}</div>`));
+  for(let i=0;i<(t.getDay()+6)%7;i++)w.appendChild(document.createElement('span'));
+  for(let i=0;i<28;i++){const d=addDays(t,i),s=ymd(d),st=dayState(s,holdId);const b=document.createElement('button');b.type='button';b.className='day';b.disabled=!st.ok;
+    b.innerHTML=`<b>${d.getDate()}</b><small>${st.ok?st.left+' left':esc(st.short||'')}</small>`;b.onclick=()=>{me('Book '+dlabel(s));order={};trySetDate(s);bot(`<p>${esc(dlabel(s))} is open. Let's build your cake.</p>`);next()};w.appendChild(b)}
+  bot('<p>Here is our availability for the next four weeks. Tap a day to start an order for it.</p>',w)}
+function startTrack(t){mode='track';if(/hoc-\d|\d{7,}/i.test(t))return track(t);bot('<p>Sure. What is your booking reference (for example HOC-41037) or the mobile number you booked with?</p>')}
+function track(t){const q=t.trim().toUpperCase(),dig=t.replace(/\D/g,'').slice(-7);
+  const res=db.bookings.filter(b=>b.ref===q.match(/HOC-\d+/)?.[0]||(dig.length>=7&&b.phone.replace(/\D/g,'').endsWith(dig)));mode=null;
+  if(!res.length){bot("<p>I couldn't find a booking with that reference or number. Check the confirmation message, or I can start a new order.</p>");return greetChips()}
+  bot(res.map(b=>`<div class="rcpt"><div class="ref">${esc(b.ref)}</div><span class="tag ${b.status==='cancelled'?'c':''}">${b.status==='cancelled'?'Cancelled':'Confirmed · paid'}</span>${summaryList(b)}<div class="lines"><div class="total"><span>Paid</span><span>${AED(b.total)}</span></div></div></div>`).join(''));greetChips()}
+function greetChips(){bot('<p>What would you like to do?</p>',chips([['Order a cake','order'],['Check availability','avail'],['Track my booking','track'],['Try: "Unicorn cake for 30 on Saturday, delivery to Dubai Marina"','ex']],(v,l)=>{
+  if(v==='ex'){onText('Unicorn cake for 30 kids on Saturday, delivery to Dubai Marina');return}me(l);
+  if(v==='order'){order={};next()}else if(v==='avail')showAvail();else startTrack('')}))}
+
+/* ---------- payment ---------- */
+const modal=$('#modal');
+function luhn(n){let s=0,a=false;for(let i=n.length-1;i>=0;i--){let d=+n[i];if(a){d*=2;if(d>9)d-=9}s+=d;a=!a}return s%10===0}
+function openPay(){const p=price(order);$('#payAmt').textContent=AED(p.total);$('#payBtn').textContent='Pay '+AED(p.total);$('#payErr').textContent='';$('#cName').value=order.name||'';modal.classList.add('on');$('#cNum').focus()}
+$('#payX').onclick=()=>{modal.classList.remove('on');bot('<p>No problem, nothing was charged. Your slot stays held until the timer runs out.</p>')};
+$('#cNum').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,19).replace(/(.{4})/g,'$1 ').trim()};
+$('#cExp').oninput=e=>{let v=e.target.value.replace(/\D/g,'').slice(0,4);e.target.value=v.length>2?v.slice(0,2)+' / '+v.slice(2):v};
+$('#payF').onsubmit=e=>{e.preventDefault();const err=$('#payErr'),num=$('#cNum').value.replace(/\s/g,''),ex=$('#cExp').value.replace(/\D/g,''),cvc=$('#cCvc').value.trim();
+  if($('#cName').value.trim().length<2)return err.textContent='Enter the name on the card.';
+  if(num.length<13||!luhn(num))return err.textContent='That card number is not valid.';
+  const mm=+ex.slice(0,2),yy=+ex.slice(2);const exp=new Date(2000+yy,mm,1);if(ex.length!==4||mm<1||mm>12||exp<=new Date())return err.textContent='Check the expiry date.';
+  if(!/^\d{3,4}$/.test(cvc))return err.textContent='Enter the 3-digit CVC.';
+  err.textContent='';const btn=$('#payBtn');btn.disabled=true;btn.innerHTML='<span class="spin"></span>Checking your slot…';
+  setTimeout(()=>{db=load()||db;
+    if(slotLeft(order.date,order.slot,holdId)<=0&&!db.holds.some(h=>h.id===holdId)){btn.disabled=false;modal.classList.remove('on');releaseHold();
+      bot(`<p>So sorry, <b>${esc(SL[order.slot].label)}</b> on ${esc(dlabel(order.date))} was booked by someone else just now, so I stopped before charging your card. Please choose another time.</p>`);delete order.slot;next();return}
+    btn.innerHTML='<span class="spin"></span>Authorising payment…';
+    setTimeout(()=>{btn.disabled=false;
+      if(num==='4000000000000002'){err.textContent='Card declined by the bank. Try another card.';btn.textContent='Pay '+AED(price(order).total);return}
+      modal.classList.remove('on');confirmBooking(num.slice(-4))},1100)},700)};
+function confirmBooking(last4){db=load()||db;let ref;do{ref='HOC-'+Math.floor(50000+Math.random()*49999)}while(db.bookings.some(b=>b.ref===ref));
+  const b={...order,ref,created:Date.now(),status:'paid',card:last4,total:price(order).total};delete b.people;
+  db.holds=db.holds.filter(h=>h.id!==holdId);holdId=null;db.bookings.push(b);save();
+  const wa=`Hi ${b.name}, your House of Cakes order ${ref} is confirmed!\n${DES[b.design].name} · ${DES[b.design].portions+(b.extra||0)} portions\n${b.sponge} sponge, ${b.filling}\n${b.method==='pickup'?'Pickup':'Delivery'}: ${dlabel(b.date)}, ${SL[b.slot].label}\nPaid: ${AED(b.total)} (card ending ${last4})`;
+  const w=el(`<div class="rcpt"><div class="ref">${esc(ref)}</div><span class="tag">Confirmed · paid</span>${summaryList(b)}<div class="lines">${priceLines(price(b))}</div>
+    <p style="margin:10px 0 0;font-size:13px"><b>WhatsApp confirmation (preview)</b></p><div class="wa"></div><button class="mini" type="button" style="margin-top:6px">Copy message</button></div>`);
+  w.querySelector('.wa').textContent=wa;w.querySelector('button').onclick=async ev=>{try{await navigator.clipboard.writeText(wa);ev.target.textContent='Copied'}catch(e){ev.target.textContent='Copy not allowed here'}};
+  bot(`<p>Payment received, your cake is booked! It's now in the bakery's order book.</p>`,w);
+  order={};current=null;mode=null;renderBox();renderDash();greetChips()}
+
+/* ---------- order box ---------- */
+function renderBox(){const d=DES[order.design],p=price(order);
+  $('#box').innerHTML=`<h2>Your order</h2><div class="pic">${cake(d?d.c:['#fcf6e7','#c9a45c'],150)}</div>`+
+    (Object.keys(order).filter(k=>order[k]!==undefined&&k!=='people').length?summaryList()+(p?`<div class="lines">${priceLines(p)}</div>`:''):'<p class="empty">Your cake builds here as you chat. Prices follow the website, including extra portions and sponge surcharges.</p>')+
+    (holdId?`<div class="hold" id="holdT"></div>`:'');tick()}
+function tick(){const h=$('#holdT');if(!h)return;const s=Math.max(0,Math.round((holdExp-Date.now())/1000));
+  h.textContent=s?`Slot held for you: ${Math.floor(s/60)}:${pad(s%60)}`:'Hold expired. The slot will be checked again before payment.'}
+setInterval(tick,1000);
+
+/* ---------- dashboard ---------- */
+function renderDash(){if($('#viewD').hidden)return;purge();const t=ymd(today0());
+  const live=db.bookings.filter(b=>b.status!=='cancelled');const up=live.filter(b=>b.date>=t);
+  const fullDays=[];for(let i=0;i<30;i++){const s=ymd(addDays(today0(),i));if(db.settings.blocked.includes(s)||dayLeft(s)===0)fullDays.push(s)}
+  $('#kpis').innerHTML=[['Upcoming paid bookings',up.length],['Upcoming revenue',AED(up.reduce((a,b)=>a+b.total,0))],["Today's load",used(t)+' / '+db.settings.dailyLimit],['Next fully booked day',fullDays[0]?dlabel(fullDays[0]):'None']]
+    .map(([k,v])=>`<div class="panel kpi"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
+  let caps='';for(let i=0;i<14;i++){const s=ymd(addDays(today0(),i)),n=used(s),bl=db.settings.blocked.includes(s),L=db.settings.dailyLimit,full=bl||n>=L;
+    caps+=`<div class="cap"><span>${esc(dlabel(s))}</span><div class="bar"><i class="${full?'full':''}" style="width:${bl?100:Math.min(100,n/L*100)}%"></i></div><span>${bl?'Blocked':n+'/'+L}</span></div>`}
+  $('#caps').innerHTML=caps;
+  const f=$('#flt').value;let rows=f==='all'?db.bookings.slice():f==='new'?db.bookings.filter(b=>!b.sample):db.bookings.filter(b=>b.date>=t);
+  rows.sort((a,b)=>(a.date+a.slot).localeCompare(b.date+b.slot));
+  $('#tbl').innerHTML=`<thead><tr><th>Ref</th><th>Date & time</th><th>Customer</th><th>Cake</th><th>Method</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>`+
+    (rows.length?rows.map(b=>`<tr><td>${esc(b.ref)}${b.sample?'':' <span class="tag">New</span>'}</td><td>${esc(dlabel(b.date))}<br><small>${esc(SL[b.slot].label)}</small></td><td>${esc(b.name)}<br><small>${esc(b.phone)}</small></td>
+      <td>${esc(DES[b.design].name)}<br><small>${DES[b.design].portions+(b.extra||0)} portions · ${esc(b.sponge)} · ${esc(b.filling)}${b.message?' · “'+esc(b.message)+'”':''}</small></td>
+      <td>${b.method==='pickup'?'Pickup':'Delivery<br><small>'+esc(b.emirate)+'</small>'}</td><td class="n">${AED(b.total)}</td>
+      <td><span class="tag ${b.status==='cancelled'?'c':''}">${b.status==='cancelled'?'Cancelled':'Paid'}</span></td>
+      <td>${b.status==='cancelled'?'':`<button class="mini" data-c="${esc(b.ref)}">Cancel</button>`}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No bookings yet.</td></tr>')+'</tbody>';
+  $('#sLimit').value=db.settings.dailyLimit;$('#sSlot').value=db.settings.slotCap;$('#sLead').value=db.settings.leadHours;
+  $('#blk').innerHTML=db.settings.blocked.slice().sort().map(d=>`<button class="mini" data-u="${esc(d)}">${esc(dlabel(d))} ×</button>`).join('')||'<span class="empty">No blocked days.</span>'}
+$('#tbl').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;
+  if(b.dataset.armed){const r=db.bookings.find(x=>x.ref===b.dataset.c);if(r){r.status='cancelled';save();renderDash()}}
+  else{b.dataset.armed=1;b.textContent='Confirm cancel'}};
+$('#blk').onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;db.settings.blocked=db.settings.blocked.filter(d=>d!==b.dataset.u);save();renderDash()};
+$('#bAdd').onclick=()=>{const v=$('#bDate').value;if(v&&!db.settings.blocked.includes(v)){db.settings.blocked.push(v);save();renderDash()}};
+[['#sLimit','dailyLimit',1],['#sSlot','slotCap',1],['#sLead','leadHours',0]].forEach(([id,k,min])=>$(id).onchange=e=>{const v=Math.max(min,Math.min(240,parseInt(e.target.value)||min));db.settings[k]=v;save();renderDash()});
+$('#flt').onchange=renderDash;
+$('#reset').onclick=e=>{const b=e.target;if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again to reset';return}
+  db=seed();save();holdId=null;order={};b.dataset.armed='';b.textContent='Reset demo data';renderDash();renderBox();log.innerHTML='';greet()};
+$('#csv').onclick=()=>{const cols=['ref','status','date','slot','name','phone','email','occasion','design','portions','sponge','filling','message','notes','method','emirate','address','total'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const lines=[cols.join(',')].concat(db.bookings.map(b=>cols.map(c=>q(c==='slot'?SL[b.slot].label:c==='design'?DES[b.design].name:c==='portions'?DES[b.design].portions+(b.extra||0):b[c])).join(',')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='house-of-cakes-bookings.csv';document.body.appendChild(a);a.click();a.remove()};
+
+/* ---------- tabs, sync, start ---------- */
+function tab(d){$('#viewC').hidden=d;$('#viewD').hidden=!d;$('#tabC').setAttribute('aria-selected',!d);$('#tabD').setAttribute('aria-selected',d);if(d)renderDash()}
+$('#tabC').onclick=()=>tab(false);$('#tabD').onclick=()=>tab(true);
+window.addEventListener('storage',e=>{if(e.key===KEY){const s=load();if(s){db=s;renderDash()}}});
+$('#compose').onsubmit=e=>{e.preventDefault();const v=$('#txt').value.trim();if(!v)return;$('#txt').value='';onText(v)};
+function greet(){bot("<p>Marhaba! I'm Hala, The House of Cakes' booking assistant. I can design your cake with you, check which days are open, and take payment, all in this chat.</p><p>Tell me what you're planning, or pick an option.</p>");greetChips()}
+db=load();if(!db){db=seed();save()}
+renderBox();greet();
+}
+</script>
+</body>
+</html>
